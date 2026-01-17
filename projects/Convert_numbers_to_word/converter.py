@@ -1,83 +1,115 @@
 
-one_digit_words = {
-        '0': ["zero"],
-        '1': ["one"],
-        '2': ["two", "twen"],
-        '3': ["three", "thir"],
-        '4': ["four", "for"],
-        '5': ["five", "fif"],
-        '6': ["six"],
-        '7': ["seven"],
-        '8': ["eight"],
-        '9': ["nine"],
-    }
+# Spanish number words
+units = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve']
+teens = ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve']
+twenties = ['veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve']
+tens = ['', 'diez', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa']
+hundreds = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos']
 
-two_digit_words = ["ten", "eleven", "twelve"]
-hundred = "hundred"
-large_sum_words = ["thousand", "million", "billion", "trillion", "quadrillion", "quintillion", "sextillion", "septillion", "octillion", "nonillion"]
+# Using short scale (American system) for large numbers
+large_numbers = [
+    (10**24, 'cuatrillón', 'cuatrillones'),
+    (10**21, 'mil trillones', 'mil trillones'),
+    (10**18, 'trillón', 'trillones'),
+    (10**15, 'mil billones', 'mil billones'),
+    (10**12, 'billón', 'billones'),
+    (10**9, 'mil millones', 'mil millones'),
+    (10**6, 'millón', 'millones'),
+    (1000, 'mil', 'mil'),
+]
+
+
+def convert_under_1000(n):
+    """Convert a number under 1000 to Spanish words."""
+    if n == 0:
+        return ''
+
+    if n == 100:
+        return 'cien'
+
+    result = []
+
+    # Hundreds
+    if n >= 100:
+        result.append(hundreds[n // 100])
+        n %= 100
+
+    # Tens and units
+    if n > 0:
+        if n < 10:
+            result.append(units[n])
+        elif n < 20:
+            result.append(teens[n - 10])
+        elif n < 30:
+            result.append(twenties[n - 20])
+        else:
+            ten = n // 10
+            unit = n % 10
+            if unit == 0:
+                result.append(tens[ten])
+            else:
+                result.append(f"{tens[ten]} y {units[unit]}")
+
+    return ' '.join(result)
+
 
 def converter(n):
-    word = []
-
+    """Convert an integer string to Spanish words."""
+    # Handle negative
+    negative = False
     if n.startswith('-'):
-        word.append("(negative)")
+        negative = True
         n = n[1:]
-    
-    if len(n) % 3 != 0 and len(n) > 3:
-        n = n.zfill(3 * (((len(n)-1) // 3) + 1))
 
-    sum_list = [n[i:i + 3] for i in range(0, len(n), 3)]
-    skip = False
+    # Convert to integer
+    num = int(n)
 
-    for i, num in enumerate(sum_list):
-        if num != '000': skip = False
-        
-        for _ in range(len(num)):
-            num = num.lstrip('0')
-            if len(num) == 1:
-                if (len(sum_list) > 1 or (len(sum_list) == 1 and len(sum_list[0]) == 3)) and i == len(sum_list) - 1 and (word[-1] in large_sum_words or hundred in word[-1]):
-                    word.append("and")
-                word.append(one_digit_words[num][0])
-                num = num[1:]
-                break
+    if num == 0:
+        return '(negativo) Cero' if negative else 'Cero'
 
-            if len(num) == 2:
-                if num[0] != '0':
-                    if (len(sum_list) > 1 or (len(sum_list) == 1 and len(sum_list[0]) == 3)) and i == len(sum_list) - 1:
-                        word.append("and")
-                    if num.startswith('1'):
-                        if int(num[1]) in range(3):
-                            word.append(two_digit_words[int(num[1])])
-                        else:
-                            number = one_digit_words[num[1]][1 if int(num[1]) in range(3, 6, 2) else 0] 
-                            word.append(number + ("teen" if not number[-1] == 't' else "een"))
-                    else:
-                        word.append(one_digit_words[num[0]][1 if int(num[0]) in range(2, 6) else 0] + ("ty " if num[0] != '8' else 'y ') + (one_digit_words[num[1]][0] if num[1] != '0' else ""))
-                    break
+    result = []
+
+    # Process large numbers
+    for value, singular, plural in large_numbers:
+        if num >= value:
+            count = num // value
+            num %= value
+
+            if value == 1000:
+                # "mil" doesn't use "un" before it
+                if count == 1:
+                    result.append('mil')
                 else:
-                    num = num[1:]
-                    continue
-                
-            if len(num) == 3:
-                if num[0] != '0':
-                    word.append(one_digit_words[num[0]][0] + " " + hundred)
-                    if num[1:] == '00': break
-                num = num[1:]
- 
-        if len(sum_list[i:]) > 1 and not skip:
-            word.append(large_sum_words[len(sum_list[i:]) - 2])
-            skip = True
-    
-    word = " ".join(map(str.strip, word))
-    return word[0].lstrip().upper() + word[1:].rstrip().lower() if "negative" not in word else word[:11].lstrip() + word[11].upper() + word[12:].rstrip().lower()
+                    result.append(f"{convert_under_1000(count)} mil")
+            else:
+                # Millions, billions, etc. use "un" for 1
+                if count == 1:
+                    result.append(f"un {singular}")
+                else:
+                    count_words = converter(str(count)).lower()
+                    result.append(f"{count_words} {plural}")
+
+    # Remaining under 1000
+    if num > 0:
+        result.append(convert_under_1000(num))
+
+    # Join and format
+    word = ' '.join(result)
+
+    # Capitalize first letter
+    if negative:
+        return f"(negativo) {word[0].upper()}{word[1:]}"
+    else:
+        return word[0].upper() + word[1:]
+
 
 if __name__ == "__main__":
     while True:
         try:
-            n = input("Enter any number to convert it into words or 'exit' to stop: ")
-            if n == "exit":
+            n = input("Ingrese un número para convertirlo a palabras o 'salir' para terminar: ")
+            if n == "salir" or n == "exit":
                 break
             int(n)
             print(n, "-->", converter(n))
         except ValueError:
-            print("Error: Invalid Number!")
+            print("Error: ¡Número inválido!")
